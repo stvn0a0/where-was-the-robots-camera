@@ -1,0 +1,12 @@
+.venv/
+data/
+runs/
+tools/
+marker/out/
+node_modules/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.superpowers/
+cpp/build*/
+.wrangler/

@@ -1,0 +1,15 @@
+# The nine recordings used while building. They never count in the final score.
+# All from the collection below, Apache-2.0, at one fixed version. Every other account in it is sealed.
+collection = "HuggingFaceVLA/community_dataset_v1"
+version = "9aec91fdb060ef116fb200abb17e3c0994147c80"
+
+[clip]
+dice2     = { dataset = "Bartm3/dice2", episode = 0, camera = "image2" }
+dorayaki  = { dataset = "DorayakiLin/so100_pick_charger_on_tissue", episode = 2, camera = "image" }
+rasmus    = { dataset = "RasmusP/so100_Orange2Green", episode = 5, camera = "image2" }
+mwuqiu    = { dataset = "Mwuqiu/so100_0408_muti", episode = 6, camera = "image2" }
+voic      = { dataset = "VoicAndrei/so100_banana_to_plate_only", episode = 6, camera = "image2" }
+dragon    = { dataset = "dragon-95/so100_sorting_3", episode = 6, camera = "image" }
+cscsxx    = { dataset = "CSCSXX/pick_place_cube_1.18", episode = 0, camera = "image" }
+aractingi = { dataset = "aractingi/push_cube_offline_data", episode = 0, camera = "image" }
+mohamedal = { dataset = "Mohamedal/put_banana", episode = 5, camera = "image2" }

@@ -1,0 +1,48 @@
+# The recordings of the final test. How they were picked and scored: docs/final-rules.md.
+# In this public copy only the accounts whose recordings were used are named. The full lists, in the order in which they were read, and the
+# reason for every account that was passed over are in the private working repository.
+seed = 20270101
+read = 331            # accounts looked at, these twelve among them
+accounts = ["FeiYjf", "nbaron99", "pandaRQ"]
+# The trained point finder that was tested, runs/finder/finder.pt (SHA-256).
+network = "297820d51c557fad242e9417f54f1832d0328c8bb1b0c55ab8cb3a66578e9dc6"
+
+[[after]]
+collection = "HuggingFaceVLA/community_dataset_v2"
+version = "815dd11af21a488d2c8c6a87e550d6e890fbf558"
+accounts = ["maximilienroberti", "pepijn223", "chmadran", "doujiangwang", "jmrog"]
+
+[[after]]
+collection = "HuggingFaceVLA/community_dataset_v3"
+version = "89a1ecc770b1e99112d845e13076db1b481eb13a"
+accounts = ["baptiste-04", "AntoineA", "siqiLi"]
+
+[clip]            # in the order in which they were picked; r11 and r12 were spares and weren't needed
+r01 = { dataset = "FeiYjf/new_GtoR", episode = 0, camera = "image" }
+r02 = { dataset = "taken-down/taken-down", episode = 0, camera = "image2" }       # its owner has since taken the dataset down, so it isn't named
+r03 = { dataset = "nbaron99/so100_pick_and_place4", episode = 0, camera = "image" }
+r04 = { dataset = "pandaRQ/pick_med_1", episode = 0, camera = "image3" }
+r05 = { dataset = "maximilienroberti/so100_lego_red_box", episode = 0, camera = "image" }
+r06 = { dataset = "pepijn223/yellow_lego_in_box1", episode = 0, camera = "image" }
+r07 = { dataset = "chmadran/so100_dataset04", episode = 0, camera = "image" }
+r08 = { dataset = "doujiangwang/task5_10epi_100000step", episode = 0, camera = "image2" }
+r09 = { dataset = "jmrog/so100_sweet_pick", episode = 0, camera = "image2" }
+r10 = { dataset = "baptiste-04/so100_playX", episode = 0, camera = "image" }
+r11 = { dataset = "AntoineA/so100_green_cube_black_circle", episode = 0, camera = "image" }
+r12 = { dataset = "siqiLi/so100_test2", episode = 0, camera = "image2" }
+
+# Another fixed camera of the same recording that shows the arm, the first by name: do both find the same joint errors? Not marked, not part of
+# the verdict. Written down before the marks came in, so nobody can choose afterwards.
+[second_camera]
+r01 = "image2"
+r02 = "image"
+r03 = "image2"
+r04 = "image"        # image2 rides on the arm
+r05 = "image3"
+r06 = "none"
+r07 = "none"
+r08 = "image"
+r09 = "image"
+r10 = "none"
+r11 = "image2"
+r12 = "image"

@@ -1,0 +1,14 @@
+# When the solver has to say "cannot tell". Starting values from the design; frozen before the practice check.
+[refuse]
+camera_cm = 5            # the camera's 95% region may reach this far,
+camera_share = 0.10      # or this share of its distance, whichever is larger
+frames = 40              # at least this many frames showing
+points = 3               # at least this many points
+miss_px = 6              # typical miss of the best fit, at 640 by 480
+
+[use]
+seen = 0.3               # points the network sees less clearly than this are left out
+
+[ranges]
+alike_deg = 25          # how far apart two poses can be and still share the finder's mistake: exp(-d^2 / 2 25^2), fitted by eval/tune_ranges.py
+widen = 1.4              # every range is made this much wider than the points alone say; eval/tune_ranges.py found the number

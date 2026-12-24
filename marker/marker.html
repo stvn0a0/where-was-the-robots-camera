@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mark the joints</title>
+<style>
+  :root { color-scheme: dark; --bg: #101316; --panel: #191e23; --line: #2e363e; --text: #e9eef2; --dim: #a3b0ba; --go: #4fc3a1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 1fr 330px; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+  canvas { width: 100%; height: 100vh; display: block; touch-action: none; cursor: crosshair; }
+  aside { background: var(--panel); border-left: 1px solid var(--line); padding: 18px; display: flex; flex-direction: column; gap: 13px; overflow: auto; }
+  h1 { font-size: 22px; margin: 0; } h1 span { color: var(--go); }
+  p { margin: 0; color: var(--dim); }
+  img { width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; }
+  button { font: inherit; color: var(--text); background: #232a31; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; cursor: pointer; text-align: left; }
+  button:hover { border-color: var(--dim); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--go); outline-offset: 2px; }
+  #clear { background: var(--go); border-color: var(--go); color: #06231b; font-weight: 650; }
+  .row { display: flex; gap: 8px; } .row button { flex: 1; text-align: center; }
+  label { color: var(--dim); display: grid; gap: 4px; } input { width: 100%; accent-color: var(--go); }
+  #note { color: #ffd08a; } #note:empty { display: none; }
+  progress { width: 100%; height: 6px; accent-color: var(--go); }
+</style>
+<canvas id="c" aria-label="Video picture to mark"></canvas>
+<aside>
+  <div><p id="count"></p><progress id="bar" max="1" value="0"></progress></div>
+  <h1>Click the <span id="joint"></span></h1>
+  <p id="where"></p>
+  <img id="example" alt="Example: the arm from both sides with a red dot on the joint">
+  <p>Mark the middle of the round face nearest the camera, where the red dot sits. The example shows both sides. If no round face shows, because the arm points straight at you, press 3.</p>
+  <p id="note" role="status"></p>
+  <button id="clear">1 &nbsp; Clear: I can see the spot</button>
+  <button id="estimate">2 &nbsp; Estimate: I'm working it out from the shape</button>
+  <button id="cant_see">3 &nbsp; Can't see it</button>
+  <label>Brightness, for dark arms <input id="light" type="range" min="50" max="500" value="100"></label>
+  <div class="row"><button id="back">Back</button><button id="fit">Zoom out</button><button id="export">Export</button></div>
+  <p>Scroll to zoom, drag to move the picture, arrow keys to nudge the mark. Everything is kept in this browser, so you can close the page and come back.</p>
+</aside>
+<script id="items" type="application/json">/*ITEMS*/</script>
+<script id="examples" type="application/json">/*EXAMPLES*/</script>
+<script type="module">
+/*MARKER_JS*/
+
+const $ = id => document.getElementById(id);
+const everything = JSON.parse($('items').textContent), examples = JSON.parse($('examples').textContent);
+const KEY = 'robot-camera-/*BATCH*/';
+const WHERE = {
+  shoulder: 'Where the upper arm hinges on top of the base.',
+  elbow: 'Where the two long parts meet.',
+  wrist: 'At the end of the forearm, where the gripper tips up and down.',
+};
+let marks = {}, keeps = true, items = everything;
+try { marks = JSON.parse(localStorage.getItem(KEY)) || {}; localStorage.setItem(KEY, JSON.stringify(marks)); } catch { keeps = false; }
+items = inPlay(everything, marks);
+
+const canvas = $('c'), g = canvas.getContext('2d');
+let now, item, picture, view = { zoom: 1, left: 0, top: 0 }, mark = null;
+
+function fit() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, zoom = Math.min(w / item.w, h / item.h) * .97;
+  view = { zoom, left: (w - item.w * zoom) / 2, top: (h - item.h * zoom) / 2 };
+}
+
+async function show(place) {
+  const other = !item || item.id !== place.id;
+  now = place;
+  const found = items.find(i => i.id === place.id), old = marks[place.id]?.[place.joint];
+  if (other) {
+    const p = new Image();
+    p.src = found.jpg;
+    await p.decode();
+    if (now !== place) return;
+    picture = p; item = found; fit();
+  }
+  mark = old && old.x !== null ? { x: old.x, y: old.y } : null;
+  $('joint').textContent = place.joint;
+  $('where').textContent = WHERE[place.joint];
+  $('example').src = examples[place.joint];
+  $('note').textContent = keeps ? '' : "This browser won't keep your marks. Open the page in another browser, or export before you close it.";
+  draw();
+}
+
+function draw() {
+  if (!picture) return;
+  const dpr = devicePixelRatio || 1;
+  canvas.width = canvas.clientWidth * dpr; canvas.height = canvas.clientHeight * dpr;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.filter = 'none';
+  g.drawImage(picture, view.left, view.top, item.w * view.zoom, item.h * view.zoom);
+  if (mark) {
+    const p = toScreen(mark, view);
+    for (const [color, width] of [['#000', 4], ['#ff4d4d', 1.6]]) {
+      g.strokeStyle = color; g.lineWidth = width; g.beginPath();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(p.x + 5 * dx, p.y + 5 * dy); g.lineTo(p.x + 16 * dx, p.y + 16 * dy); }
+      g.stroke();
+    }
+    g.fillStyle = '#ff4d4d'; g.fillRect(p.x - 1, p.y - 1, 2, 2);
+  }
+  const done = exported(items, marks).length, all = items.length * JOINTS.length;
+  $('bar').value = done / all;
+  $('count').textContent = `Picture ${items.indexOf(item) + 1} of ${items.length}. ${done} of ${all} joints done.`;
+}
+
+function keep(kind) {
+  if (!item || now.id !== item.id) return;
+  if (kind !== 'cant_see' && !mark) { $('note').textContent = `Click the ${now.joint} first, or press 3 if you can't see it.`; return; }
+  const spot = kind === 'cant_see' ? { x: null, y: null } : { x: Math.round(mark.x * 100) / 100, y: Math.round(mark.y * 100) / 100 };
+  marks[now.id] = { ...marks[now.id], [now.joint]: { ...spot, kind } };
+  try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch { keeps = false; }
+  document.activeElement.blur();
+  const before = items.length;
+  items = inPlay(everything, marks);
+  const place = next(items, marks), more = items.length - before;
+  if (place) show(place).then(() => { if (more > 0) $('note').textContent = `One recording was hard to see, so ${more} pictures of another one were added at the end.`; });
+  else { draw(); $('note').textContent = 'All done, thank you. Press Export and put the file in the "Robot camera" folder on your iCloud Desktop.'; }
+}
+
+function zoomBy(k, x, y) {
+  const at = toVideo({ x, y }, view), zoom = Math.max(.5, Math.min(24, view.zoom * k));
+  view = { zoom, left: x - at.x * zoom, top: y - at.y * zoom };
+  draw();
+}
+
+let held = null;
+canvas.onpointerdown = ev => { held = { x: ev.offsetX, y: ev.offsetY, moved: false }; canvas.setPointerCapture(ev.pointerId); };
+canvas.onpointermove = ev => {
+  if (!held) return;
+  const dx = ev.offsetX - held.x, dy = ev.offsetY - held.y;
+  if (!held.moved && Math.hypot(dx, dy) < 5) return;
+  view = { ...view, left: view.left + dx, top: view.top + dy };
+  held = { x: ev.offsetX, y: ev.offsetY, moved: true };
+  draw();
+};
+canvas.onpointerup = ev => {
+  if (held && !held.moved && item) {
+    const p = toVideo({ x: ev.offsetX, y: ev.offsetY }, view);
+    if (p.x >= 0 && p.y >= 0 && p.x <= item.w && p.y <= item.h) { mark = p; $('note').textContent = ''; draw(); }
+  }
+  held = null;
+};
+canvas.onpointercancel = () => { held = null; };
+canvas.addEventListener('wheel', ev => { ev.preventDefault(); zoomBy(Math.exp(-ev.deltaY * (ev.ctrlKey ? .01 : .002)), ev.offsetX, ev.offsetY); }, { passive: false });
+
+const goBack = () => show(back(items, now));
+function save() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(exported(everything, marks), null, 1)], { type: 'application/json' }));
+  a.download = fileName('/*BATCH*/', items, marks);
+  a.click();
+}
+for (const kind of ['clear', 'estimate', 'cant_see']) $(kind).onclick = () => keep(kind);
+$('back').onclick = goBack; $('export').onclick = save; $('fit').onclick = () => { fit(); draw(); };
+$('light').oninput = () => { canvas.style.filter = `brightness(${$('light').value}%)`; };
+addEventListener('keydown', ev => {
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const step = { ArrowLeft: [-.25, 0], ArrowRight: [.25, 0], ArrowUp: [0, -.25], ArrowDown: [0, .25] }[ev.key];
+  const kind = { 1: 'clear', 2: 'estimate', 3: 'cant_see' }[ev.key];
+  if (step && ev.target.tagName !== 'INPUT') {
+    if (mark) { mark = { x: mark.x + step[0], y: mark.y + step[1] }; draw(); }
+    ev.preventDefault();
+  } else if (kind && !ev.repeat) keep(kind);
+  else if (ev.key === 'Backspace') { goBack(); ev.preventDefault(); }
+});
+addEventListener('resize', () => { if (item) { fit(); draw(); } });
+show(next(items, marks) ?? { id: items.at(-1).id, joint: 'wrist' });
+</script>
+</html>

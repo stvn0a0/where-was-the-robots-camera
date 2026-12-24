@@ -1,0 +1,21 @@
+[project]
+name = "armcam"
+version = "0.1.0"
+description = "Where was the robot's camera?"
+requires-python = ">=3.14"
+dependencies = ["numpy", "scipy", "torch", "torchvision", "mujoco", "av", "pyarrow", "pillow"]
+
+[project.optional-dependencies]
+dev = ["pytest", "playwright", "cmake", "ninja"]
+site = ["contourpy"]
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]

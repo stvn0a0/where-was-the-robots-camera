@@ -1,0 +1,14 @@
+{
+  // The page only. `npx wrangler deploy` puts site/ online; nothing else in this repository is uploaded except page/host.js.
+  "name": "where-was-the-camera",
+  "main": "page/host.js",
+  "compatibility_date": "2026-10-01",
+  // On trial: an address on workers.dev that isn't linked anywhere. site/_headers tells search engines to skip it.
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./site",
+    "binding": "ASSETS",
+    "run_worker_first": ["/clip/*.mp4", "/solve/*.mp4"]
+  }
+}
