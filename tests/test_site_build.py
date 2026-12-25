@@ -274,6 +274,10 @@ def test_whoever_took_a_dataset_down_is_not_named():
     assert [(r["tag"], r["by"], r["dataset"]) for r in gone] == [("r02", None, None)]
 
 
+def test_the_page_leads_to_the_code():
+    assert '<a href="https://github.com/stvn0a0/where-was-the-robots-camera">' in (SITE / "index.html").read_text(encoding="utf-8")
+
+
 def test_a_range_is_called_the_tools_own():
     for row, tile in zip(results()["ten"], re.findall(r"<li .*?</li>", build.ten_shown(results()), re.S)):
         assert ("its 95% range:" in tile) == (row["status"] == "answer") and "camera within" not in tile
