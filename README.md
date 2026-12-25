@@ -1,5 +1,7 @@
 # Where was the robot's camera?
 
+**[Try it in your browser: camera.stvn0a0.dev](https://camera.stvn0a0.dev)**
+
 ![A green robot arm, twice, with the outline each of two cameras would see drawn over it. In the first picture both outlines fit. When the arm moves, the second one comes off.](docs/two-cameras.gif)
 
 <sub>The recording is “dice2” by Bartm3 (Apache 2.0), shortened, cropped and made smaller, with the outlines drawn over it.</sub>
@@ -63,7 +65,7 @@ How to build it for the browser is at the top of `cpp/CMakeLists.txt`.
 
 ## The page
 
-`site/` is a static page: guess which of two cameras is right, solve five recordings in your browser, and see all ten results. `page/build.py` fills in the test's results from the saved result files. The numbers typed by hand are compared with the reports in `docs/` by the tests. To look at it, serve the folder with any web server that supports range requests. `wrangler.jsonc` and `page/host.js` put it on Cloudflare, whose file server sends only whole files, while iPhones ask for a video in pieces.
+`site/` is the page at [camera.stvn0a0.dev](https://camera.stvn0a0.dev), without a server behind it: guess which of two cameras is right, solve five recordings in your browser, and see all ten results. `page/build.py` fills in the test's results from the saved result files. The numbers typed by hand are compared with the reports in `docs/` by the tests. To look at it, serve the folder with any web server that supports range requests. `wrangler.jsonc` and `page/host.js` put it on Cloudflare, whose file server sends only whole files, while iPhones ask for a video in pieces.
 
 ## Running the checks
 

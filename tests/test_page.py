@@ -287,7 +287,8 @@ def test_the_security_rules_let_the_whole_page_through(opened):
     page.wait_for_selector("#watch:has-text('Pause')")
     page.locator("section.credits").scroll_into_view_if_needed()
     page.wait_for_timeout(300)
-    told = [t for t in told if "Images loaded lazily" not in t]                  # Edge says this about every page with such images
+    told = [t for t in told if "Images loaded lazily" not in t                   # Edge says this about every page with such images
+            and "static.cloudflareinsights.com" not in t]                        # Cloudflare's own visitor counter, blocked on the live page
     assert not told, "\n".join(told)
 
 
