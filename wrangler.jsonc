@@ -3,9 +3,9 @@
   "name": "where-was-the-camera",
   "main": "page/host.js",
   "compatibility_date": "2026-10-01",
-  // On trial: an address on workers.dev that isn't linked anywhere. site/_headers tells search engines to skip it.
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": false,
+  "routes": [{ "pattern": "camera.stvn0a0.dev", "custom_domain": true }],
   "assets": {
     "directory": "./site",
     "binding": "ASSETS",
