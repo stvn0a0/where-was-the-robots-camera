@@ -105,6 +105,8 @@ def check(p) -> None:
         for name in names:
             there = isinstance(p["rules"], dict) and isinstance(p["rules"].get(part), dict)
             _need(there and _number(p["rules"][part].get(name)), f"rules.{part}.{name} is missing")
+    for name in ("alike_deg", "widen"):                 # with 0 the ranges would come out as nothing at all, or not as numbers
+        _need(p["rules"]["ranges"][name] > 0, f"rules.ranges.{name} has to be a number above 0")
     _need(_number(p["fps"]) and p["fps"] > 0, "fps has to be a number above 0")
     _need(_numbers(p["size"], 2) and min(p["size"]) > 0, "size has to be two numbers above 0")
     _need(isinstance(p["log"], list) and p["log"], "the joint log is empty")

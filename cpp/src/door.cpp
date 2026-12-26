@@ -93,6 +93,8 @@ Problem read_problem(const json& p) {
     Problem out;
     out.rules = {rule(p, "refuse", "camera_cm"), rule(p, "refuse", "camera_share"), rule(p, "refuse", "frames"), rule(p, "refuse", "points"),
                  rule(p, "refuse", "miss_px"), rule(p, "use", "seen"), rule(p, "ranges", "alike_deg"), rule(p, "ranges", "widen")};
+    need(out.rules.alike_deg > 0, "rules.ranges.alike_deg has to be a number above 0");      // with 0 the ranges would come out as nothing at all, or not as numbers
+    need(out.rules.widen > 0, "rules.ranges.widen has to be a number above 0");
     need(number(p["fps"]) && p["fps"].get<double>() > 0, "fps has to be a number above 0");
     out.fps = p["fps"].get<double>();
     need(numbers(p["size"], 2) && p["size"][0].get<double>() > 0 && p["size"][1].get<double>() > 0, "size has to be two numbers above 0");
