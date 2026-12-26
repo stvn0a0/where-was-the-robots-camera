@@ -334,6 +334,7 @@ def game():
     from scipy.ndimage import gaussian_filter1d
 
     from armcam.arm import load_arm, points
+    from armcam.camera import across
     from armcam.clips import load_clip
     from armcam.finder import find
     from armcam.models import ROOT
@@ -352,7 +353,7 @@ def game():
     for name, x in (("A", a), ("B", b)):
         miss = np.round(joint_misses(x, arm, found, log, clip.fps)[frames], 2)
         ahead = x.R[2, :2] / np.linalg.norm(x.R[2, :2])
-        page[name] = {"place": np.round(x.camera_arm, 4).tolist(), "ahead": np.round(ahead, 4).tolist(), "focal_px": round(x.focal_px, 1),
+        page[name] = {"place": np.round(x.camera_arm, 4).tolist(), "ahead": np.round(ahead, 4).tolist(), "focal_px": round(x.focal_px, 1), "k1": round(x.lens.k1, 4),
                       "miss": miss.tolist(), "line": np.round(calmed(miss), 2).tolist()}
         lines[name] = [[packed(simpler(line)) for line in f] for f in drawn_lines(x, arm, log, clip.fps, frames)]
     place = {k: np.array(page[k]["place"]) for k in "AB"}
@@ -364,7 +365,7 @@ def game():
     for k in "AB":
         page["numbers"] |= {f"{k.lower()}_typical_px": round(float(np.median(miss[k])), 1), f"{k.lower()}_most_px": round(float(line[k].max()), 1),
                             f"{k.lower()}_far_cm": round(100 * float(np.linalg.norm(place[k]))),
-                            f"{k.lower()}_wide_deg": round(float(np.degrees(2 * np.arctan(clip.size[0] / 2 / page[k]["focal_px"]))))}
+                            f"{k.lower()}_wide_deg": round(across(page[k]["focal_px"], page[k]["k1"], clip.size[0]))}
     elbow = gaussian_filter1d(found.xy[:, 2:4].mean(1), 2, axis=0)[frames]
     page["elbow"] = np.round(elbow, 1).tolist()
     page["arm_from_above"] = np.round([points(arm, log[[STILL]], a.zeros_deg)[0][k, :2].mean(0) for k in ([0, 1], [2, 3], [4, 5], [7])], 3).tolist()
