@@ -1,5 +1,6 @@
 import json
 import tomllib
+import tracemalloc
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -9,7 +10,7 @@ from armcam.arm import load_arm, points, sagged
 from armcam.camera import Lens, project
 from armcam.finder import Found
 from armcam.models import ROOT
-from armcam.solve import drawn_points, inside, load_rules, other_camera, solve
+from armcam.solve import BELIEF, _answer, _prepare, drawn_points, inside, load_rules, other_camera, solve
 
 ARM = load_arm("so100")
 TRUE_CAMERA = np.array([0.40, -0.52, 0.31])
@@ -152,6 +153,34 @@ def test_ranges_are_honest_when_mistakes_repeat():   # the finder makes the same
               f"typical width {np.median([r[3] for r in mine]):.1f} cm, typical miss {np.median([r[4] for r in mine]):.1f} cm")
         assert np.mean([r[2] for r in mine]) >= .85
     assert np.mean([r[1] == "answer" for r in runs if not r[0]]) >= .5     # refusing everything would be cheating
+
+
+@pytest.mark.parametrize("video", [{}, dict(still=True, only=("shoulder_r", "elbow_r", "wrist_r"))], ids=["an answer", "a refusal"])
+def test_comparing_the_poses_in_parts_changes_no_number(video, monkeypatch):
+    f, answers = fake(**video), []
+    for rows in (10_000, 64, 7):                               # the first is the whole table in one piece
+        monkeypatch.setattr("armcam.solve.AT_ONCE", rows)
+        answers.append(solve(**f))
+    whole = answers[0]
+    for a in answers[1:]:
+        assert (a.status, a.reason) == (whole.status, whole.reason)
+        assert a.width_cm == pytest.approx(whole.width_cm, rel=1e-6) and np.allclose(a.camera_arm, whole.camera_arm, rtol=0, atol=1e-8)
+        assert np.allclose(np.array(list(a.ranges.values())), np.array(list(whole.ranges.values())), rtol=1e-6)
+
+
+def test_a_long_recording_fits_in_memory():
+    f, frames = fake(), np.arange(3000)
+    row = np.abs((frames + 278) % 556 - 278)                    # the same movement, back and forth
+    found = Found(frames, *(getattr(f["found"], k)[row // 2] for k in ("xy", "sigma", "seen")))
+    R, v = look_at(TRUE_CAMERA, np.array([0, -.15, .12])), BELIEF[:, 0].copy()
+    v[0], v[5:8], v[8:13], v[13] = np.log(520), -R @ TRUE_CAMERA, TRUE_ZEROS, .045
+    tracemalloc.start()
+    d, _ = _prepare(found, f["clip_log"][row], FPS, f["size"], ARM, f["rules"], "lerobot-old")
+    a = _answer(d, v, R, f["rules"])
+    most = tracemalloc.get_traced_memory()[1] / 1e6
+    tracemalloc.stop()
+    print(f"{most:.0f} MB")
+    assert len(d.frames) == 3000 and a.status == "answer" and most < 150          # every pose against every other at once took 720 MB
 
 
 def test_still_arm_with_three_points_is_refused():
