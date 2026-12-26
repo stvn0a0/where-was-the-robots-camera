@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { beyond, cloud, framing, scene } from '../site/room.js';
-import { compared, newestFirst, part, told } from '../site/solve.js';
+import { across, compared, newestFirst, part, told } from '../site/solve.js';
 import load from '../site/solver/solver.js';
 
 const read = tag => JSON.parse(readFileSync(new URL(`../site/solve/${tag}.json`, import.meta.url), 'utf8'));
@@ -41,10 +41,18 @@ test('told names every number’s unit and range', () => {
   assert.equal(headline, 'The camera stood 60 cm from the arm’s base, give or take 4 cm.');
   assert.deepEqual(rows.map(r => r.name), ['Camera’s distance', 'Lens', 'Video', 'Base, turning', 'Shoulder', 'Elbow', 'Wrist, bending', 'Wrist, turning']);
   assert.deepEqual(rows[0], { name: 'Camera’s distance', value: '59.7 cm from the arm’s base', range: 'within 3.6 cm of there' });
-  assert.deepEqual(rows[1], { name: 'Lens', value: 'sees 71° across', range: '68° to 74°' });
+  assert.deepEqual(rows[1], { name: 'Lens', value: 'sees 69° across', range: '65° to 73°' });
   assert.deepEqual(rows[2], { name: 'Video', value: '41 ms behind the log', range: '34 to 48 ms' });
   assert.deepEqual(rows[5], { name: 'Elbow', value: 'log is off by −9.8°', range: '−10.6° to −9.0°' });
   for (const r of rows) assert.ok(/cm|°|ms/.test(r.value) && /cm|°|ms/.test(r.range), r.name);
+});
+
+// The command for somebody's own recording has to say the same: tests/test_my_recording.py has the same list.
+test('how much a lens sees counts its bend', () => {
+  for (const [focal, k1, wide, degrees] of [[448.72284, 0, 640, 70.99], [448.72284, .07970251, 640, 69.00], [500, -.2, 640, 70.92], [1500, .3, 1920, 60.33], [300, -.5, 640, 115.99]])
+    assert.ok(Math.abs(across(focal, k1, wide) - degrees) < .01, `${focal} ${k1}: ${across(focal, k1, wide)}`);
+  const straight = { ...dice2.quick, lens: { ...dice2.quick.lens, k1: 0 }, ranges: { ...dice2.quick.ranges, k1: [0, 0] } };
+  assert.deepEqual(told(straight, dice2.problem.size).rows[1], { name: 'Lens', value: 'sees 71° across', range: '68° to 74°' });
 });
 
 test('a video ahead of the log is said that way round', () => {

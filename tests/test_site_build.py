@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from armcam import door
+from armcam.camera import across
 
 SITE = Path(__file__).parents[1] / "site"
 spec = importlib.util.spec_from_file_location("site_build", SITE.parent / "page" / "build.py")      # "site" is also a Python module's name
@@ -42,6 +43,7 @@ def test_the_words_match_the_numbers():
     assert n["apart_cm"] == round(100 * distance(c.A, c.B))
     assert n["a_typical_px"] == round(float(np.median(c.A.miss)), 1) and n["b_typical_px"] == round(float(np.median(c.B.miss)), 1)
     assert max(c.A.miss[c.still], c.B.miss[c.still]) < n["still_within_px"] <= 3
+    assert [n["a_wide_deg"], n["b_wide_deg"]] == [round(across(x.focal_px, x.k1, c.size[0])) for x in (c.A, c.B)]
     page = (SITE / "index.html").read_text(encoding="utf-8")
     used = re.findall(r'data-number="(\w+)"', page)
     assert used and set(used) <= set(n)

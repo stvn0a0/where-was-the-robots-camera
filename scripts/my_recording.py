@@ -54,11 +54,11 @@ def told(a, size, arm):
     """The answer in a few lines. A refusal has only its reason: the numbers behind it aren't worth using."""
     if a.status != "answer":
         return f"Cannot tell: {a.reason}."
-    wide = lambda focal: np.degrees(2 * np.arctan(size[0] / 2 / focal))                                                     # noqa: E731
-    near, far = a.ranges["focal_px"]
+    from armcam.camera import across
+    wide = lambda end: across(a.ranges["focal_px"][end], a.ranges["k1"][end], size[0])          # noqa: E731    both at their ends: at least 95%
     lines = [f"The camera stood {100 * np.linalg.norm(a.camera_arm):.0f} cm from the arm's base, give or take {a.width_cm:.0f} cm.",
              f"  best guess: {place(a.camera_arm, arm)}",
-             f"  lens: sees {wide(a.focal_px):.0f} degrees across (95% range {wide(far):.0f} to {wide(near):.0f})",
+             f"  lens: sees {across(a.focal_px, a.lens.k1, size[0]):.0f} degrees across (95% range {wide(1):.0f} to {wide(0):.0f})",
              "  video: {:.0f} ms behind the log (95% range {:.0f} to {:.0f}; below 0 means ahead of it)".format(a.delay_ms, *a.ranges["delay_ms"])]
     lines += ["  log is off by {:.1f} degrees (95% range {:.1f} to {:.1f}): {}".format(off, *a.ranges[f"{joint}_deg"], name) for (joint, name), off in zip(JOINTS.items(), a.zeros_deg)]
     return "\n".join(lines)

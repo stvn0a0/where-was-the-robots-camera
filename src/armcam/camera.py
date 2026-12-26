@@ -13,6 +13,17 @@ class Lens:
     size: tuple          # (width, height); the lens is taken to sit over the picture's middle
 
 
+def across(focal_px, k1, width) -> float:
+    """How many degrees the lens sees from the picture's left edge to its right one. The bend counts: k1 above 0 makes it less."""
+    edge = width / 2 / focal_px
+    k1 = max(k1, -4 / 27 / edge ** 2)                # with more bend than this the picture folds back before its edge, which no real one does
+    low, high = 0, 1.5 * edge                       # the edge is seen at the x with x (1 + k1 x^2) = edge, and that's never beyond this
+    for _ in range(50):
+        x = (low + high) / 2
+        low, high = (x, high) if x * (1 + k1 * x * x) < edge else (low, x)
+    return float(2 * np.degrees(np.arctan(low)))
+
+
 def project(X, lens: Lens, R, t) -> np.ndarray:
     """Pixels (...,2) of the points X (...,3), for a camera that sees a point X at R X + t (x right, y down, z ahead)."""
     return project_with_slopes(X @ R.T + t, lens)[0]
