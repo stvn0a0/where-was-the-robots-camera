@@ -11,22 +11,33 @@ export function part(problem, from, to) {
 
 const JOINTS = { pan: 'Base, turning', lift: 'Shoulder', elbow: 'Elbow', wrist_bend: 'Wrist, bending', wrist_roll: 'Wrist, turning' };
 const signed = degrees => `${degrees.toFixed(1).replace('-', '−')}°`;
-const across = (focal, wide) => Math.round(2 * Math.atan(wide / 2 / focal) * 180 / Math.PI);
 const side = ms => (ms < 0 ? 'ahead of' : 'behind');
 const ms = x => `${Math.abs(Math.round(x))} ms`;
 const cm = meters => 100 * Math.hypot(...meters);
 
+/** How many degrees the lens sees from the picture's left edge to its right one, with its bend. The same as across() in src/armcam/camera.py. */
+export function across(focal, k1, wide) {
+  const edge = wide / 2 / focal, bend = Math.max(k1, -4 / 27 / edge ** 2);       // more bend than that would fold the picture back before its edge
+  let low = 0, high = 1.5 * edge;
+  for (let i = 0; i < 50; i++) {
+    const x = (low + high) / 2;
+    if (x * (1 + bend * x * x) < edge) low = x; else high = x;
+  }
+  return 2 * Math.atan(low) * 180 / Math.PI;
+}
+
 /** An answer in words: one sentence, then a row for each number with its 95% range.
  *  When there were fewer pictures than the solver ever accepts, that's the reason to give. */
 export function told(answer, size, { pictures, needed } = {}) {
-  const { status, reason, camera_arm: camera, width_cm: width, ranges, focal_px: focal, delay_ms: delay, zeros_deg: zeros } = answer;
+  const { status, reason, camera_arm: camera, width_cm: width, ranges, lens, delay_ms: delay, zeros_deg: zeros } = answer;
   if (!ranges) return { headline: pictures < needed ? `Cannot tell: ${pictures} pictures are too few. The solver needs at least ${needed}.` : `Cannot tell: ${reason}.`, rows: [] };
+  const sees = (focal, k1) => `${Math.round(across(focal, k1, size[0]))}°`, [narrow, wide] = [1, 0].map(end => sees(ranges.focal_px[end], ranges.k1[end]));      // both at their ends: at least 95%
   const [early, late] = ranges.delay_ms, near = [early, late].sort((a, b) => Math.abs(a) - Math.abs(b));
   return {
     headline: status === 'answer' ? `The camera stood ${Math.round(cm(camera))} cm from the arm’s base, give or take ${Math.round(width)} cm.` : `Cannot tell: ${reason}.`,
     rows: [
       { name: 'Camera’s distance', value: `${cm(camera).toFixed(1)} cm from the arm’s base`, range: `within ${width.toFixed(1)} cm of there` },
-      { name: 'Lens', value: `sees ${across(focal, size[0])}° across`, range: `${across(ranges.focal_px[1], size[0])}° to ${across(ranges.focal_px[0], size[0])}°` },
+      { name: 'Lens', value: `sees ${sees(lens.focal_px, lens.k1)} across`, range: `${narrow} to ${wide}` },
       { name: 'Video', value: `${ms(delay)} ${side(delay)} the log`,
         range: early * late < 0 ? `${ms(early)} ahead to ${ms(late)} behind` : `${Math.abs(Math.round(near[0]))} to ${ms(near[1])}` },
       ...Object.entries(JOINTS).map(([joint, name], j) => ({ name, value: `log is off by ${signed(zeros[j])}`, range: ranges[`${joint}_deg`].map(signed).join(' to ') })),
