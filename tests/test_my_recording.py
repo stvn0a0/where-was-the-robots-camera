@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from armcam.arm import load_arm, points
+from armcam.camera import Lens, across, project
 from armcam.clips import COLLECTION
 from armcam.models import ROOT
 
@@ -60,6 +61,27 @@ def test_front_is_where_the_arm_reaches():
         assert "in front of the base" in told and int(told.split(" cm")[0]) > 15, told
         turned = wrist[[1, 0, 2]] * [-1, 1, 1]                        # a quarter turn to the left, seen from above
         assert "to its left" in script.place(turned, arm)
+
+
+# The page has to say the same: tests/solve.test.mjs has the same list.
+LENSES = [(448.72284, 0, 640, 70.99), (448.72284, .07970251, 640, 69.00), (500, -.2, 640, 70.92), (1500, .3, 1920, 60.33), (300, -.5, 640, 115.99)]
+
+
+@pytest.mark.parametrize("focal, k1, width, degrees", LENSES)
+def test_how_much_a_lens_sees_counts_its_bend(focal, k1, width, degrees):
+    assert across(focal, k1, width) == pytest.approx(degrees, abs=.01)
+    if k1 != -.5:                                                 # that one folds the picture back before its edge
+        side = np.array([np.tan(np.radians(across(focal, k1, width) / 2)), 0, 1.])
+        assert project(side, Lens(focal, k1, (width, 480)), np.eye(3), np.zeros(3)) == pytest.approx([width, 240])
+
+
+def test_the_lens_is_told_with_its_bend_and_the_range_covers_both():
+    none = dict.fromkeys(("pan_deg", "lift_deg", "elbow_deg", "wrist_bend_deg", "wrist_roll_deg"), (-1, 1))
+    a = SimpleNamespace(status="answer", reason="", lens=Lens(450, .1, (640, 480)), focal_px=450, camera_arm=np.array([.3, .4, 0]), width_cm=3., delay_ms=40.,
+                        zeros_deg=np.zeros(5), ranges={"focal_px": (430, 470), "k1": (.05, .15), "delay_ms": (30, 50), **none})
+    assert "lens: sees 68 degrees across (95% range 65 to 72)" in _script().told(a, (640, 480), "so100")
+    a.lens, a.ranges["k1"] = Lens(450, 0, (640, 480)), (0, 0)
+    assert "lens: sees 71 degrees across (95% range 68 to 73)" in _script().told(a, (640, 480), "so100")
 
 
 def test_a_refusal_gives_no_numbers_to_use():
