@@ -124,6 +124,8 @@ def train(rounds: int, out: Path = OUT, resume=False, hours=math.inf, limit=None
     torch.manual_seed(0)
     torch.backends.cudnn.benchmark = True
     out, start, pics = Path(out), time.time(), pictures("train", limit)
+    if len(pics) < batch:
+        raise ValueError(f"a round needs at least one batch of {batch} pictures, and there are only {len(pics)}")
     seen_by = pictures("check", check) if check else None
     net = (net or Net()).to("cuda", memory_format=torch.channels_last)
     learn, per_round, done = torch.optim.AdamW(net.parameters(), FASTEST, weight_decay=1e-2, fused=True), len(pics) // batch, 0
