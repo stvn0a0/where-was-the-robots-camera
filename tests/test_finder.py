@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
@@ -71,6 +73,14 @@ def test_points_come_back_in_the_videos_own_pixels(monkeypatch):
     assert got.xy.shape == (2, 12, 2) and got.sigma.shape == got.seen.shape == (2, 12)
     assert np.allclose(got.sigma, 2.0 * 1920 / 512)                       # one network pixel, corrected, in video pixels
     assert list(got.frames) == [0, 10]
+
+
+def test_a_frame_asked_for_twice_is_looked_at_once(monkeypatch):
+    clip = Clip("dice2", "", 0, "", 30., (640, 360), np.zeros((239, 6)), "", Path(__file__).parents[1] / "site" / "clip" / "dice2.mp4")
+    monkeypatch.setattr("armcam.finder.load_net", lambda weights, device: (DotNet(), 2.0))
+    got, plain = find(clip, [5, 0, 1, 0, 5], weights=None, batch=2), find(clip, [0, 1, 5], weights=None, batch=2)
+    assert list(got.frames) == [0, 1, 5] and len(got.xy) == len(got.sigma) == len(got.seen) == 3
+    assert np.array_equal(got.xy, plain.xy)
 
 
 def test_learning_rate_rises_then_falls():
