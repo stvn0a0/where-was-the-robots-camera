@@ -107,7 +107,7 @@ def load_net(weights: Path, device):
 
 @dataclass
 class Found:
-    frames: np.ndarray       # (n,) which frames were looked at
+    frames: np.ndarray       # (n,) which frames were looked at, from first to last, each once
     xy: np.ndarray           # (n,12,2) places in the video's own pixels
     sigma: np.ndarray        # (n,12) how far off a place typically is, same pixels
     seen: np.ndarray         # (n,12) 0 to 1, how clearly the network sees the point
@@ -117,7 +117,7 @@ class Found:
 def find(clip, indices, weights: Path = WEIGHTS, batch=32) -> Found:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     net, factor = load_net(weights, device)
-    indices, out, held = sorted(int(i) for i in indices), [], []
+    indices, out, held = sorted({int(i) for i in indices}), [], []          # each once, as walk() yields them
 
     def flush():
         x = normalize(_fit(held, clip.size, device))
