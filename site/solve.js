@@ -61,6 +61,8 @@ export function newestFirst(send, show) {
       if (job && job.tag === wanted && job.round === round) show(job, answer, !working);
     },
     forget() { round++; wanted = waiting = null; },
+    /** Whoever was working is gone, so no answer is on its way any more. */
+    stop() { round++; wanted = waiting = working = null; },
   };
 }
 
@@ -153,13 +155,26 @@ function start() {
   // ---- solving
 
   const jobs = newestFirst(({ problem }) => {
-    if (!worker) {
-      worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }) => jobs.done(data);
-      worker.onerror = () => jobs.done({ trouble: 'the worker didn’t start' });
+    try {
+      if (!worker) {
+        worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' });
+        worker.onmessage = ({ data }) => jobs.done(data);
+        worker.onerror = () => noWorker('the worker didn’t start');
+      }
+      worker.postMessage(problem);
+    } catch (why) {
+      noWorker(why);
     }
-    worker.postMessage(problem);
   }, showAnswer);
+
+  /** The worker didn't start or took no job, whichever recording that was for: nothing will come from it. */
+  function noWorker(why) {
+    console.warn(`The solver didn’t run: ${why}`);
+    worker?.terminate();
+    worker = null;
+    jobs.stop();
+    giveUp();
+  }
 
   function solve() {
     if (!saved || broken) return;
