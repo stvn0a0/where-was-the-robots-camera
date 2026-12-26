@@ -134,7 +134,7 @@ def sharpen(answer: Answer, found, clip, arm: Arm, rules: dict) -> Answer:
     """The same answer with the camera, joint errors and delay fitted to the outline as well as to the points."""
     if answer.lens is None:
         return answer
-    d, same = _prepare(found, clip.log, clip.fps, clip.size, arm, rules, answer.convention)
+    d, _ = _prepare(found, clip.log, clip.fps, clip.size, arm, rules, answer.convention)
     unit, height = 640 / clip.size[0], round(640 * clip.size[1] / clip.size[0])
     v = np.concatenate([[np.log(answer.focal_px * unit), answer.lens.k1], np.zeros(3), answer.t, answer.zeros_deg, [answer.delay_ms / 1000, answer.give]])
     R0 = answer.R
@@ -156,4 +156,4 @@ def sharpen(answer: Answer, found, clip, arm: Arm, rules: dict) -> Answer:
         v, _ = _fit(d, v, R0, 1, np.arange(15), 15)
         _untangle(d, v, R0, 1)
     d.edges = None                       # the ranges come from the points alone, so they never get narrower by this
-    return _answer(d, v, R0, rules, same)
+    return _answer(d, v, R0, rules)

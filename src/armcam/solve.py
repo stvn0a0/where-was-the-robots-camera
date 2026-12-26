@@ -21,6 +21,7 @@ DELAY = (-.05, .25)                             # seconds the video may lag behi
 BELIEF = np.array([[np.log(550), .7], [0, .1], *[[0, 100]] * 3, *[[0, 100]] * 3, [0, 5], *[[0, 10]] * 4, [.1, .09], [0, 5]], float)
 FAR_OFF = 2.                                    # beyond this many typical errors a point counts less and less
 INSIDE_95 = 7.815                               # chi-square, three directions
+AT_ONCE = 64                                    # frames compared with all others at a time, as in C++: the whole table of a long recording wouldn't fit in memory
 
 
 def load_rules() -> dict:
@@ -235,16 +236,20 @@ def _starts(d, count=24):
             yield v, R
 
 
-def alike(log, degrees) -> np.ndarray:
-    """How much of the finder's mistake two frames share, from 1 (same pose) down to 0 (nothing in common)."""
-    far = ((log[:, None, :5] - log[None, :, :5]) ** 2).sum(-1)
+def alike(log, degrees, some=slice(None)) -> np.ndarray:
+    """How much of the finder's mistake two frames share, from 1 (same pose) down to 0 (nothing in common). `some` rows against all."""
+    far = ((log[some, None, :5] - log[None, :, :5]) ** 2).sum(-1)
     return np.exp(-far / (2 * degrees ** 2))
+
+
+def _parts(n):
+    return [slice(first, first + AT_ONCE) for first in range(0, n, AT_ONCE)]
 
 
 # ---- the answer ------------------------------------------------------------------------------------------------------
 
 def _prepare(found, clip_log, fps, size, arm, rules, convention):
-    """The usable frames in 640-wide pixels, and how much their mistakes are shared. None when there are too few."""
+    """The usable frames in 640-wide pixels, or None when there are too few, and how many there are."""
     unit, limits = 640 / size[0], rules["refuse"]
     use = found.seen > rules["use"]["seen"]
     use[:, MOVING_TIP] = False
@@ -252,17 +257,18 @@ def _prepare(found, clip_log, fps, size, arm, rules, convention):
     if good.sum() < limits["frames"]:
         return None, good.sum()
     clip_log, frames = np.asarray(clip_log, float), np.asarray(found.frames)[good]
-    same = alike(clip_log[frames], rules["ranges"]["alike_deg"])
+    poses = clip_log[frames]
+    shared = np.concatenate([alike(poses, rules["ranges"]["alike_deg"], some).sum(1) for some in _parts(len(poses))])
     return _Data(arm, convention, clip_log, fps, tuple(size), frames, found.xy[good] * unit,
-                 np.maximum(found.sigma[good] * unit, 1), use[good], 1 / same.sum(1),
-                 sagged(arm, clip_log, 1, convention) - clip_log), same
+                 np.maximum(found.sigma[good] * unit, 1), use[good], 1 / shared,
+                 sagged(arm, clip_log, 1, convention) - clip_log), good.sum()
 
 
 def solve(found, clip_log, fps, size, arm: Arm, rules: dict, convention="lerobot-old") -> Answer:
     limits = rules["refuse"]
-    d, same = _prepare(found, clip_log, fps, size, arm, rules, convention)
+    d, usable = _prepare(found, clip_log, fps, size, arm, rules, convention)
     if d is None:
-        return Answer("cannot tell", f"too little of the arm is visible: {same} frames show {limits['points']} or more "
+        return Answer("cannot tell", f"too little of the arm is visible: {usable} frames show {limits['points']} or more "
                                      f"points, and {limits['frames']} are needed", convention=convention)
     frames = d.frames
     camera_only, everything = [0, 2, 3, 4, 5, 6, 7], list(range(15))
@@ -284,7 +290,7 @@ def solve(found, clip_log, fps, size, arm: Arm, rules: dict, convention="lerobot
         if best is None or cost < best[0]:
             best = cost, v, R0, mine
     _, v, R0, d = best
-    return _answer(d, v, R0, rules, same)
+    return _answer(d, v, R0, rules)
 
 
 def _camera_places(d, v, R0):
@@ -296,7 +302,7 @@ def _camera_places(d, v, R0):
     return base, a.position[j] + turn(axis, np.array([angle]))[0] @ (base - a.position[j])
 
 
-def _answer(d, v, R0, rules, same):
+def _answer(d, v, R0, rules):
     limits = rules["refuse"]
     uv, J = _predict(d, v, R0)
     miss = np.linalg.norm(uv - d.xy, axis=-1)
@@ -307,7 +313,10 @@ def _answer(d, v, R0, rules, same):
     e2 = (miss / sigma) ** 2
     calm = d.share[:, None] * d.use / (1 + e2 / FAR_OFF ** 2)
     pull = (J * (calm / sigma)[..., None, None]).reshape(len(J), -1)
-    pushed = np.einsum("nkj,nkl->jl", pull.reshape(len(J), 24, 15), (same @ pull).reshape(len(J), 24, 15))
+    poses, pushed = d.log[d.frames], np.zeros((15, 15))
+    for some in _parts(len(J)):
+        shared = alike(poses, rules["ranges"]["alike_deg"], some) @ pull
+        pushed += np.einsum("nkj,nkl->jl", pull[some].reshape(-1, 24, 15), shared.reshape(-1, 24, 15))
     # If the points miss by more than the finder promised, widen everything by that much.
     worse = max(1, (calm * e2).sum() / max(2 * calm.sum() - 15, calm.sum() / 2))
     inverse = np.linalg.inv(A)
