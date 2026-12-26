@@ -275,6 +275,35 @@ def test_a_browser_that_cannot_run_the_solver_still_shows_the_answer(opened, bro
     found(page, "Cannot tell: a near, wide lens and a far, narrow one")
 
 
+WORKERS = {"can't be made": "window.Worker = class { constructor() { throw new Error('no worker for you'); } };",
+           "takes no job": "window.Worker = class { postMessage() { throw new Error('no job for me'); } terminate() {} };"}
+LATE_ERROR = "window.Worker = class { postMessage() { window.fail ??= () => this.onerror(new Event('error')); } terminate() {} };"
+
+
+@pytest.mark.parametrize("worker", WORKERS)
+def test_a_worker_that_fails_at_once_leaves_the_saved_answer(opened, worker):
+    page = bench(opened(before=lambda p: p.add_init_script(WORKERS[worker])))
+    page.click("#solve-it")
+    found(page, "The camera stood 60 cm")
+    assert "can’t run the solver" in page.text_content("#note") and page.is_disabled("#solve-it")
+    choose(page, "Black arm")
+    found(page, "Cannot tell: a near, wide lens and a far, narrow one")
+
+
+@pytest.mark.parametrize("asked_again", [True, False])
+def test_a_worker_that_fails_after_moving_on_leaves_the_saved_answer(opened, asked_again):
+    page = bench(opened(before=lambda p: p.add_init_script(LATE_ERROR)))
+    page.click("#solve-it")
+    choose(page, "Blue arm")
+    page.wait_for_selector("#solve-it:enabled")
+    if asked_again:
+        page.click("#solve-it")
+        assert page.text_content("#found") == "Solving"
+    page.evaluate("fail()")
+    found(page, "The camera stood 67 cm")
+    assert "can’t run the solver" in page.text_content("#note") and page.is_disabled("#solve-it") and page.locator("#numbers tbody tr").count() == 8
+
+
 def test_the_security_rules_let_the_whole_page_through(opened):
     told = []
     page = opened(before=lambda p: (p.on("console", lambda m: told.append(m.text)), p.on("pageerror", lambda e: told.append(str(e)))), bypass_csp=False, **LAPTOP)

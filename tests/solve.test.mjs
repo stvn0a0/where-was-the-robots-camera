@@ -90,6 +90,26 @@ test('an answer on its way is never shown after the recording was chosen again',
   assert.deepEqual(shown, [2]);
 });
 
+test('after the worker failed, nothing it was asked holds up the next job', () => {
+  const sent = [], shown = [], { ask, done, stop } = newestFirst(job => sent.push(job.id), job => shown.push(job.id));
+  ask({ id: 1, tag: 'green' }); ask({ id: 2, tag: 'green' }); stop();
+  ask({ id: 3, tag: 'green' });
+  assert.deepEqual(sent, [1, 3]);
+  done('three');
+  assert.deepEqual(shown, [3]);
+});
+
+test('a job that can’t even be handed over is not waited for', () => {
+  let fails = true;
+  const sent = [], shown = [], jobs = newestFirst(job => { if (fails) jobs.stop(); else sent.push(job.id); }, job => shown.push(job.id));
+  jobs.ask({ id: 1, tag: 'green' });
+  fails = false;
+  jobs.ask({ id: 2, tag: 'green' }); jobs.ask({ id: 3, tag: 'green' });
+  fails = true;
+  jobs.done('two');                                              // the third fails while the second's answer comes in
+  assert.deepEqual([sent, shown], [[2], []]);
+});
+
 test('the room says when the camera could be far outside of it', () => {
   const { problem, quick } = read('r03'), frame = framing(scene(problem, quick, 125));
   const out = answer => beyond({ ...scene(problem, answer, 125), framing: frame, cloud: cloud(answer) });
