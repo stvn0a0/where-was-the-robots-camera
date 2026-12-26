@@ -78,6 +78,25 @@ def test_learning_rate_rises_then_falls():
     assert r[0] < r[100] and max(r) == pytest.approx(1e-3, rel=.01) and r[-1] < 1e-5 and np.argmax(r) < 200
 
 
+class Begun(Exception):
+    """Learning would start now."""
+
+
+class NoNet:
+    def to(self, *a, **k):
+        raise Begun
+
+
+@pytest.mark.parametrize("count, fine", [(0, False), (32, False), (47, False), (48, True), (100, True)])
+def test_a_round_needs_at_least_one_whole_batch(count, fine, monkeypatch, tmp_path):
+    monkeypatch.setattr("armcam.train.pictures", lambda *a: range(count))       # neither the drawings nor the graphics card is needed
+    monkeypatch.setattr("torch.cuda.mem_get_info", lambda: (24e9, 24e9))
+    monkeypatch.setattr("torch.cuda.set_per_process_memory_fraction", lambda share: None)
+    with pytest.raises(Begun) if fine else pytest.raises(ValueError, match=f"batch of 48 pictures, and there are only {count}$"):
+        train(rounds=1, out=tmp_path, batch=48, check=0, net=NoNet())
+    assert not list(tmp_path.iterdir())
+
+
 @needs_drawings
 @needs_card
 def test_it_can_learn_32_pictures(tmp_path):
