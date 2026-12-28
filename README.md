@@ -1,14 +1,16 @@
 # Where was the robot's camera?
 
-**[Try it in your browser: camera.stvn0a0.dev](https://camera.stvn0a0.dev)**
+**[Try it in your browser: camera.stvn0a0.dev](https://camera.stvn0a0.dev)** · [Case study](https://stvn0a0.dev/work/robot-camera/)
 
 ![A green robot arm, twice, with the outline each of two cameras would see drawn over it. In the first picture both outlines fit. When the arm moves, the second one comes off.](docs/two-cameras.gif)
 
 <sub>The recording is “dice2” by Bartm3 (Apache 2.0), shortened, cropped and made smaller, with the outlines drawn over it.</sub>
 
-People share thousands of robot arm recordings, and almost never say where the camera stood ([how I checked](docs/why-it-matters.md)). This tool works that out from the plain video and the arm's own log of its joint angles, and says "cannot tell" when the video doesn't settle it.
+People share thousands of robot arm recordings. In a random sample of 198, no description file said where the camera stood ([how I checked](docs/why-it-matters.md)). This tool works that out from the plain video and the arm's own log of its joint angles, and says "cannot tell" when the video doesn't settle it.
 
 It solves for the camera's place, its lens, the errors in the logged angles and the video's delay, all at once, and tells how sure it is of each.
+
+On ten strangers' recordings it gave five good answers, exactly the five it needed to pass, and said "cannot tell" on the rest. I wrote the program that draws the training pictures, the training, the solver (in Python and again in C++20) and the page. Off the shelf are the arm's 3D model, MuJoCo, and the ResNet-34 trained on ImageNet that the network started from.
 
 ## Does it work?
 
@@ -20,7 +22,7 @@ It solves for the camera's place, its lens, the errors in the logged angles and 
 
 All ten, and whether the refusals make sense: [docs/final-result.md](docs/final-result.md).
 
-**Can its error ranges be trusted? On drawn videos, yes.** On 300 of them, where the camera is known, the true camera was outside the 95% range in 13 of 212 answers (6%). It answered 71% of the videos where the arm can be seen and moves: nearly all with the camera within 60 cm of the arm, and 2 of 14 beyond 1.2 m. How that was tested: [docs/ranges-result.md](docs/ranges-result.md).
+**Can its error ranges be trusted? On drawn videos, for the camera's place, yes.** On 300 of them, where the camera is known, the true camera was outside the 95% range in 13 of 212 answers (6%) from the joints alone, as in the browser, and in 2 of 210 (1%) with the outline step that the Python tool adds. One range is too narrow: from the joints alone, the base's rotation missed the truth in 25 of 212 (12%). It answered 71% of the videos where the arm can be seen and moves: nearly all with the camera within 60 cm of the arm, and 2 of 14 beyond 1.2 m. How that was tested: [docs/ranges-result.md](docs/ranges-result.md).
 
 **On real video, they can be too narrow.** On the one real recording whose camera somebody measured, the answer was 3.3 cm off with the camera 59 cm away, and the true place was outside the range: [docs/measured-camera.md](docs/measured-camera.md).
 
@@ -35,10 +37,31 @@ What each part of the solver is worth, and how two other tools do on the same re
 3. **Move the camera until it fits.** The solver looks for the camera, lens, angle errors and delay with which the arm, bent the way its log says, lands on those points in all pictures at once.
 4. **Ask what else would fit.** If a near camera with a wide lens and a far one with a narrow lens fit about equally well, the answer is "cannot tell".
 
+## Check it yourself
+
+With only [Node.js](https://nodejs.org) 22.7 or newer, in a few seconds:
+
+```
+git clone https://github.com/stvn0a0/where-was-the-robots-camera.git
+cd where-was-the-robots-camera
+node --test tests/*.test.mjs
+```
+
+The browser's solver works out the green arm's camera again and compares it with the saved answer. Expect 37 tests passed and 7 skipped.
+
+The whole tool on the same recording, after the install below and with the trained network in place:
+
+```
+python -c "from armcam.clips import load_clip; load_clip('dice2')"
+python scripts/my_recording.py data/collection/Bartm3/dice2 image2
+```
+
+It should say "The camera stood 60 cm from the arm's base, give or take 4 cm." Nobody measured this camera, so that checks the install, not the answer. It took about 30 seconds on a desktop PC (Ryzen 7 7800X3D) without a graphics card, and 16 with one (RTX 4080 Super).
+
 ## Your own recording
 
 ```
-pip install -e .[site]
+pip install -e ".[site]"
 python scripts/my_recording.py path/to/dataset front
 ```
 
@@ -46,18 +69,22 @@ The first argument is the folder of one [LeRobot](https://github.com/huggingface
 
 It needs:
 
-- Python 3.14 or newer
-- an SO-100, or an SO-101 with `--arm so101 --angles old` or `new`. The final test had only SO-100 recordings. **The tool doesn't notice the wrong `--arm`:** an SO-100 recording solved as an SO-101 still got a confident answer, 58 cm instead of 60.
+- Python 3.14 or newer, and git. The Python part was tried on Windows 11. The C++ solver and the Node tests also run on Ubuntu 24.04, whose own Python is too old.
+- about 290 MB of downloads and 1.3 GB of disk for the Python packages (on Windows). A graphics card is optional, and the PyTorch that pip installs on Windows doesn't use one.
+- an SO-100, or an SO-101 with `--arm so101 --angles old` or `new`. The final test had only SO-100 recordings. **The tool doesn't always notice the wrong `--arm`:** an SO-100 recording solved as an SO-101 with `--angles old` still got a confident answer, 58 cm instead of 60. With `--angles new` it was refused.
 - a camera that stands still beside the arm, not one that rides on it
 - a v2 dataset with the joints in degrees. Recent LeRobot versions store them differently.
 - the trained network: [download finder.pt](https://github.com/stvn0a0/where-was-the-robots-camera/releases/download/v1.0/finder.pt) (98 MB) and put it at `runs/finder/finder.pt`. Or make your own with `src/armcam/draw.py` and `src/armcam/train.py`.
 
 ## The solver, twice
 
-The solver exists in Python (`src/armcam/solve.py`) and in C++20 (`cpp/`). Both read the same problem as JSON and give the same answer. The C++ one also runs in a browser: 293 KB, and 0.2 to 0.6 seconds for each of the page's five recordings on a desktop PC.
+The solver exists in Python (`src/armcam/solve.py`) and in C++20 (`cpp/`). Both read the same problem as JSON and give the same answer. The C++ one also runs in a browser: 294 KB, and about 0.2 seconds for the green arm's recording on a desktop PC.
+
+It needs CMake 3.24 or newer (`pip install cmake` is enough) and a C++20 compiler. The second line takes a ready-made problem from the page.
 
 ```
 cmake -S cpp -B cpp/build && cmake --build cpp/build --config Release
+python -c "import json; json.dump(json.load(open('site/solve/dice2.json'))['problem'], open('problem.json', 'w'))"
 cpp/build/armcam-solve problem.json > answer.json
 ```
 
@@ -70,7 +97,7 @@ How to build it for the browser is at the top of `cpp/CMakeLists.txt`.
 ## Running the checks
 
 ```
-pip install -e .[site,dev]
+pip install -e ".[site,dev]"
 python -m pytest
 node --test tests/*.test.mjs
 ```
