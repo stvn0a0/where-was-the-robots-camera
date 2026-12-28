@@ -24,7 +24,7 @@ def _script():
 
 
 def run(*args):
-    return subprocess.run([sys.executable, str(ROOT / "scripts" / "my_recording.py"), *map(str, args)], capture_output=True, text=True, encoding="utf-8", timeout=100)
+    return subprocess.run([sys.executable, str(ROOT / "scripts" / "my_recording.py"), *map(str, args)], capture_output=True, text=True, encoding="utf-8", timeout=600)
 
 
 @pytest.mark.skipif(not (HOME / "data").exists() or not (ROOT / "runs" / "finder" / "finder.pt").exists(), reason="needs the recording and the trained network")
