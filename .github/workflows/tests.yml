@@ -1,0 +1,42 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[site,dev]"
+
+      # The C++ solver tests are skipped where CMake or a compiler is missing.
+      - name: Install CMake and a C++ compiler
+        run: sudo apt-get update && sudo apt-get install -y cmake g++
+
+      # Tests that need videos, the trained network or tags that are not in
+      # the repo are skipped; do not add --download here.
+      - name: Python tests
+        run: python -m pytest -q
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: JavaScript tests
+        run: node --test tests/*.test.mjs
